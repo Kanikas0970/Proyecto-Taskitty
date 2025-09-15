@@ -1,0 +1,178 @@
+@startuml
+title Taskitty - Diagrama de Clases (Dominio)
+
+skinparam classAttributeIconSize 0
+hide methods
+
+package "models" {
+
+  class Sistema {
+    +config
+    +estadoGeneral
+  }
+
+  enum EstadoTaskitty {
+    idle
+    feliz
+    cansado
+    focus
+    triste
+  }
+
+  class Taskitty {
+    +nombre
+    +nivel : int
+    +exp : int
+    +saciedad : int
+    +estado : EstadoTaskitty
+    +evoluciones : List<Evolucion>
+    +decoraciones : List<Decoracion>
+  }
+
+  class Evolucion {
+    +fase : int  // 1=bebé, 2=joven, 3=adulta
+    +alias : String
+    +fechaDesbloqueo : date
+    +condicionDecoraciones : String
+  }
+
+  class Decoracion {
+    +id : String
+    +nombre : String
+    +colocada : bool
+  }
+
+  ' ---------- Planner (Sala de Estudio) ----------
+  class Objetivo {
+    +id
+    +titulo
+    +tareas : List<Tarea>
+    +colapsado : bool
+  }
+
+  class Tarea {
+    +id
+    +descripcion
+    +fechaPlan : date
+    +horaPlan : time
+    +cumplida : bool
+    +pomodorosRequeridos : int
+    +pomodorosAcumulados : int
+    +notaFinal : String
+    +expBase : int
+  }
+
+  class PomodoroConfig {
+    +trabajoMin : int
+    +descansoCortoMin : int
+    +descansoLargoMin : int
+    +ciclosParaLargo : int
+  }
+
+  class PomodoroSesion {
+    +inicio : datetime
+    +fin : datetime
+    +valido : bool   // cuenta para la tarea
+    +minutosEfectivos : int
+    +tareaId : String  // opcional: vinculada a una tarea
+  }
+
+  ' ---------- Recursos ----------
+  abstract class Recurso {
+    +id
+    +titulo
+    +creado : date
+    +modificado : date
+  }
+
+  class Carpeta {
+    +id
+    +nombre
+  }
+
+  class FlashcardDeck extends Recurso {
+    +etiquetas : List<String>
+  }
+
+  class Flashcard {
+    +frente : String
+    +reverso : String
+    +caja : int        // Leitner
+    +ultimaRevision : date
+  }
+
+  class ResumenDoc extends Recurso {
+    +pdfPath : String
+    +notas : List<Nota>
+    +resaltados : List<Resaltado>
+  }
+
+  class Nota {
+    +pagina : int
+    +texto : String
+  }
+
+  class Resaltado {
+    +pagina : int
+    +rango : String  // representación simple (ej., coords o índice)
+    +color : String
+  }
+
+  ' ---------- Calendario / Reportes ----------
+  class Calendario {
+    +horasPorDia : Map<date,int>  // para rachas
+    +horariosFijos : List<HorarioFijo>
+    +eventos : List<Evento>
+  }
+
+  class HorarioFijo {
+    +diaSemana : int  // 1..7
+    +horaInicio : time
+    +horaFin : time
+    +materia : String
+  }
+
+  class Evento {
+    +titulo : String
+    +fecha : date
+    +hora : time
+    +tipo : String  // examen, entrega...
+    +relacionTareaId : String
+  }
+
+  ' ---------- Relaciones ----------
+  Sistema "1" o-- "1" Taskitty
+  Sistema "1" o-- "1" PomodoroConfig
+  Sistema "1" o-- "1" Calendario
+  Sistema "1" o-- "*" Objetivo
+  Sistema "1" o-- "1" Carpeta : raizRecursos
+
+  Taskitty "1" o-- "*" Evolucion
+  Taskitty "1" o-- "*" Decoracion
+
+  Objetivo "1" o-- "*" Tarea
+
+  Tarea "0..*" <-- PomodoroSesion : vincula (opcional)
+  FlashcardDeck "1" o-- "*" Flashcard
+
+  Carpeta "1" o-- "*" Carpeta : subcarpetas
+  Carpeta "1" o-- "*" Recurso : contiene
+
+  ResumenDoc "1" o-- "*" Nota
+  ResumenDoc "1" o-- "*" Resaltado
+}
+
+note right of Tarea
+- Solo puede completarse si hubo
+  PomodoroSesion válida asociada.
+- Si se cumple en su horario planificado:
+  EXP = expBase * 2
+end note
+
+note bottom of Taskitty
+Estado depende del uso del Pomodoro.
+Sube de nivel con EXP y puede
+desbloquear decoraciones/evoluciones.
+end note
+
+@enduml
